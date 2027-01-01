@@ -36,7 +36,7 @@ function onUser(u) {
   user = u;
   $('account-out').style.display = u ? 'none' : 'block';
   $('account-in').style.display = u ? 'block' : 'none';
-  $('storage-text').textContent = u ? 'Dine data gemmes på enheden og på din Google-konto i skyen.' : 'Alle data gemmes kun på denne enhed.';
+  $('storage-text').textContent = u ? 'Dine data gemmes på enheden og i appens sky (Firebase).' : 'Alle data gemmes kun på denne enhed.';
   $('reset-cloud-text').textContent = u ? ' – også i skyen og på dine andre enheder' : '';
   if (!u) { localStorage.removeItem(FLAG); return; }
   write(FLAG, 1);
