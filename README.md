@@ -20,4 +20,5 @@ Hver bruger kan kun se sine egne data i appen, men ejeren af Firebase-projektet 
 ## Filer
 - `index.html` – selve appen
 - `sync.js`, `merge.js` – valgfri synkronisering og fletning mellem enheder
+- `animations.js` – de animerede træningsfigurer
 - `sw.js` – offline-brug

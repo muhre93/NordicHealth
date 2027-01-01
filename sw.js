@@ -1,7 +1,7 @@
 // Gør appen installerbar og lader den åbne uden net.
-const CACHE = 'nordichealth-v1';
+const CACHE = 'nordichealth-v2';
 const LIBS = 'nordichealth-libs';
-const SHELL = ['./', './manifest.webmanifest', './sync.js', './merge.js', './firebase-config.js',
+const SHELL = ['./', './manifest.webmanifest', './animations.js', './sync.js', './merge.js', './firebase-config.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

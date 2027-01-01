@@ -6,3 +6,4 @@ Tema: **Midnatsblå glas** – altid mørk. Mike har selv leveret designet; beho
 - Tekst #F0F9FF, dæmpet #94B8D8. Systemets egen skrifttype
 - Layout: fem faner i en svævende pille – nederst på mobil, øverst fra 820 px
 - Alle farver og runde hjørner ligger som variabler øverst i `index.html`
+- Træningsfigurer: `animations.js`. Faste kropsmål, led beregnes; orange #FB923C = musklen der arbejder, cyan = håndvægt
