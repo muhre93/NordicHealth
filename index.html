@@ -22,6 +22,7 @@
        DESIGN TOKENS & FARVEPALETTE (DYB MIDNATSBLÅ / OCEANBLÅ / ISBLÅ CYAN)
        ========================================================================== */
     :root {
+      color-scheme: dark;
       --bg-deep: #040b16;
       --bg-ocean: #08182e;
       --bg-mid: #0c2340;
@@ -1304,7 +1305,7 @@
 
           <div style="display:flex; gap:14px; margin-top:14px; font-size:0.75rem; color:var(--text-muted);">
             <span style="display:flex; align-items:center; gap:5px;"><span class="cal-dot"></span> Planlagt</span>
-            <span style="display:flex; align-items:center; gap:5px;"><span class="cal-dot done"></span> Alle udført</span>
+            <span style="display:flex; align-items:center; gap:5px;"><span class="cal-dot done"></span> Alt taget</span>
             <span style="display:flex; align-items:center; gap:5px;"><span class="cal-dot note"></span> Har note</span>
           </div>
         </div>
@@ -1316,7 +1317,8 @@
             <span class="badge" id="selected-day-badge">0 / 0</span>
           </div>
 
-          <div id="selected-day-doses" style="margin-bottom:18px;"></div>
+          <div id="selected-day-doses" style="margin-bottom:10px;"></div>
+          <button type="button" class="btn btn-sm" style="width:100%;" onclick="openExtraDose()">+ Tilføj brugt</button>
 
           <hr style="border:none; border-top:1px solid var(--glass-border); margin:16px 0;">
 
@@ -1396,7 +1398,10 @@
           </div>
 
           <div style="grid-column: 1 / -1;">
-            <button type="submit" class="btn btn-primary">+ Opret fast plan</button>
+            <div class="input-row" style="flex-wrap:wrap;">
+              <button type="submit" class="btn btn-primary">+ Opret fast plan</button>
+              <button type="button" class="btn" onclick="openExtraDose()">+ Tilføj brugt</button>
+            </div>
           </div>
         </form>
 
@@ -1579,6 +1584,37 @@
     </section>
   </div>
 
+  <!-- MODAL: TILFØJ BRUGT -->
+  <div id="extra-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="extra-title">
+    <form class="modal" id="extra-form">
+      <div class="card-header">
+        <div class="card-title" id="extra-title">Tilføj brugt</div>
+        <button type="button" class="btn btn-sm btn-ghost" id="extra-close" aria-label="Luk">✕</button>
+      </div>
+      <p class="card-subtitle" style="margin-bottom:12px;">Til det, du har taget uden for dine faste planer.</p>
+      <div class="tag-chips" id="extra-recent"></div>
+      <div class="form-group">
+        <label class="form-label" for="extra-name">Hvad har du brugt?</label>
+        <input type="text" id="extra-name" class="input" placeholder="F.eks. Panodil" autocomplete="off" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="extra-dose">Mængde (valgfrit)</label>
+        <input type="text" id="extra-dose" class="input" placeholder="F.eks. 1 tablet" autocomplete="off">
+      </div>
+      <div class="input-row" style="margin-bottom:16px;">
+        <div style="flex:1; min-width:0;">
+          <label class="form-label" for="extra-date">Dato</label>
+          <input type="date" id="extra-date" class="input" required>
+        </div>
+        <div style="flex:1; min-width:0;">
+          <label class="form-label" for="extra-time">Klokkeslæt</label>
+          <input type="time" id="extra-time" class="input" required>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Gem</button>
+    </form>
+  </div>
+
   <!-- =======================================================================
        MODAL: BACKUP & SYNKRONISERING
        ======================================================================= -->
@@ -1671,6 +1707,7 @@
     function defaultState() {
       return {
         plans: [],
+        extraDoses: [],     // brugt uden for planen: [{ id, date, time, name, dose }]
         doseLogs: {},       // { 'YYYY-MM-DD': { planId: { checked: true, time: '08:15' } } }
         dailyNotes: {},     // { 'YYYY-MM-DD': { text: '', tags: [] } }
         calcTemplates: [
@@ -1710,6 +1747,7 @@
         startDate: okDate(p.startDate) ? p.startDate : todayISO(),
         weekdays: (Array.isArray(p.weekdays) ? p.weekdays : []).filter(w => Number.isInteger(w) && w >= 0 && w <= 6)
       }));
+      list("extraDoses", x => okDate(x.date) && str(x.name).trim() ? { id: x.id, date: x.date, time: okTime(x.time) ? x.time : "", name: str(x.name), dose: str(x.dose) } : null);
       list("calcTemplates", t => {
         const vialMg = num(t.vialMg), waterMl = num(t.waterMl), doseVal = num(t.doseVal);
         if (!(vialMg > 0 && waterMl > 0 && doseVal > 0) || !["mcg", "mg"].includes(t.doseUnit)) return null;
@@ -1899,14 +1937,15 @@
       const today = todayISO();
       const plansToday = getPlansForDate(today);
       const logsToday = state.doseLogs[today] || {};
+      const extrasToday = extrasFor(today);
       const doneCount = plansToday.filter(p => logsToday[p.id]?.checked).length;
 
-      document.getElementById("overview-dose-badge").textContent = `${doneCount} / ${plansToday.length}`;
+      document.getElementById("overview-dose-badge").textContent = dayBadge(doneCount, plansToday.length, extrasToday.length);
       const listEl = document.getElementById("overview-doses-list");
-      if (plansToday.length === 0) {
+      if (!plansToday.length && !extrasToday.length) {
         listEl.innerHTML = `<div class="empty-state">Ingen planlagte doser i dag. Opret en plan under Kalender.</div>`;
       } else {
-        listEl.innerHTML = plansToday.map(p => renderDoseItemHTML(p, today, logsToday[p.id])).join("");
+        listEl.innerHTML = plansToday.map(p => renderDoseItemHTML(p, today, logsToday[p.id])).join("") + renderExtrasHTML(extrasToday);
       }
 
       // Vægt
@@ -2262,7 +2301,7 @@
         const hasNote = state.dailyNotes[iso] && (state.dailyNotes[iso].text || state.dailyNotes[iso].tags?.length);
 
         let dots = "";
-        if (plans.length > 0) {
+        if (plans.length > 0 || state.extraDoses.some(x => x.date === iso)) {
           dots += `<span class="cal-dot ${doneCount === plans.length ? "done" : ""}"></span>`;
         }
         if (hasNote) {
@@ -2320,18 +2359,105 @@
       renderSelectedDay();
     }
 
+    /* Brugt uden for planen */
+    const extrasFor = iso => state.extraDoses.filter(x => x.date === iso).sort((a, b) => a.time.localeCompare(b.time));
+
+    function dayBadge(done, planned, extras) {
+      if (!planned && extras) return `${extras} brugt`;
+      return `${done} / ${planned}` + (extras ? ` · ${extras} ekstra` : "");
+    }
+
+    function renderExtrasHTML(extras) {
+      return extras.map(x => `
+        <div class="dose-item done">
+          <span class="dose-check" style="cursor:default;" aria-hidden="true">✓</span>
+          <div class="dose-info">
+            <div class="dose-name" style="text-decoration:none; color:var(--text-main); overflow-wrap:anywhere;">${escapeHTML(x.name)}</div>
+            <div class="dose-meta">
+              ${x.dose ? `<span>${escapeHTML(x.dose)}</span>` : ""}
+              <span style="color:var(--accent-emerald); font-weight:600;">Brugt${x.time ? ` kl. ${x.time}` : ""}</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="deleteExtraDose('${x.id}')" aria-label="Slet ${escapeHTML(x.name)}">✕</button>
+        </div>
+      `).join("");
+    }
+
+    const extraModal = document.getElementById("extra-modal");
+    const closeExtra = () => extraModal.classList.remove("open");
+    let extraChoices = [];
+
+    function openExtraDose() {
+      const today = todayISO(), now = new Date();
+      document.getElementById("extra-form").reset();
+      const dateEl = document.getElementById("extra-date");
+      dateEl.max = today;
+      dateEl.value = selectedDate <= today ? selectedDate : today;
+      document.getElementById("extra-time").value = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+      // Hurtigvalg: det senest tilføjede og de faste planer
+      const seen = new Set();
+      extraChoices = [...state.extraDoses, ...state.plans].filter(x => {
+        const key = (x.name + "|" + x.dose).toLowerCase();
+        return !seen.has(key) && seen.add(key);
+      }).slice(0, 6);
+      document.getElementById("extra-recent").innerHTML = extraChoices.map((x, i) =>
+        `<button type="button" class="chip" onclick="pickExtra(${i})">${escapeHTML(x.name)}${x.dose ? ` · ${escapeHTML(x.dose)}` : ""}</button>`).join("");
+      extraModal.classList.add("open");
+    }
+
+    function pickExtra(i) {
+      document.getElementById("extra-name").value = extraChoices[i].name;
+      document.getElementById("extra-dose").value = extraChoices[i].dose;
+    }
+
+    function afterExtraChange() {
+      saveState();
+      renderCalendar();
+      renderSelectedDay();
+      renderOverview();
+    }
+
+    document.getElementById("extra-close").addEventListener("click", closeExtra);
+    extraModal.addEventListener("click", e => { if (e.target === extraModal) closeExtra(); });
+    document.getElementById("extra-form").addEventListener("submit", e => {
+      e.preventDefault();
+      const name = document.getElementById("extra-name").value.trim();
+      const date = document.getElementById("extra-date").value;
+      if (!name) return showToast("Skriv, hvad du har brugt");
+      if (date > todayISO()) return showToast("Datoen kan ikke ligge i fremtiden");
+      state.extraDoses.unshift({
+        id: "ex-" + Date.now(), date, name,
+        time: document.getElementById("extra-time").value,
+        dose: document.getElementById("extra-dose").value.trim()
+      });
+      selectedDate = date;
+      const [y, m, d] = date.split("-").map(Number);
+      calCursor = new Date(y, m - 1, d);
+      closeExtra();
+      afterExtraChange();
+      showToast(`${name} tilføjet`);
+    });
+
+    function deleteExtraDose(id) {
+      state.extraDoses = state.extraDoses.filter(x => x.id !== id);
+      afterExtraChange();
+      showToast("Slettet");
+    }
+
     function renderSelectedDay() {
       document.getElementById("selected-day-title").textContent = formatDanishDate(selectedDate);
       const plans = getPlansForDate(selectedDate);
       const logs = state.doseLogs[selectedDate] || {};
       const done = plans.filter(p => logs[p.id]?.checked).length;
-      document.getElementById("selected-day-badge").textContent = `${done} / ${plans.length}`;
+      const extras = extrasFor(selectedDate);
+      document.getElementById("selected-day-badge").textContent = dayBadge(done, plans.length, extras.length);
 
       const container = document.getElementById("selected-day-doses");
-      if (!plans.length) {
+      if (!plans.length && !extras.length) {
         container.innerHTML = `<div class="empty-state">Ingen planlagte doser denne dag.</div>`;
       } else {
-        container.innerHTML = plans.map(p => renderDoseItemHTML(p, selectedDate, logs[p.id])).join("");
+        container.innerHTML = plans.map(p => renderDoseItemHTML(p, selectedDate, logs[p.id])).join("") + renderExtrasHTML(extras);
       }
 
       const noteObj = state.dailyNotes[selectedDate] || { text: "", tags: [] };

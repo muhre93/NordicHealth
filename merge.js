@@ -1,6 +1,6 @@
 // Fletning af data fra flere enheder. Hver dosis, vejning, note osv. flettes for sig,
 // så to enheder kan ændre hver sin ting uden at overskrive hinanden.
-const LISTS = { plans: 'id', calcTemplates: 'id', measurements: 'id', workoutLogs: 'id', weights: 'date' };
+const LISTS = { plans: 'id', extraDoses: 'id', calcTemplates: 'id', measurements: 'id', workoutLogs: 'id', weights: 'date' };
 const SCALARS = ['targetWeight', 'waterGoal'];
 const DATED = ['dailyNotes', 'waterLogs'];
 const NESTED = ['doseLogs', 'activeWorkout'];
@@ -28,7 +28,7 @@ export function unflatten(flat, emptyState) {
   // id'er slutter med oprettelsestidspunktet: planer ældste først, resten nyeste først
   const t = x => Number(String(x.id).split('-').pop()) || 0;
   s.plans.sort((a, b) => t(a) - t(b));
-  for (const k of ['calcTemplates', 'measurements', 'workoutLogs']) s[k].sort((a, b) => t(b) - t(a));
+  for (const k of ['extraDoses', 'calcTemplates', 'measurements', 'workoutLogs']) s[k].sort((a, b) => t(b) - t(a));
   s.weights.sort((a, b) => a.date.localeCompare(b.date));
   return s;
 }
