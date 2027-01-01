@@ -26,6 +26,16 @@ const ExAnim = (() => {
   // Liggende på flad bænk med hovedet mod venstre
   const lying = { s: [52, 59], hip: [82, 60], head: [40, 57], legs: [leg([82, 60], [103, 98], -1)] };
 
+  // Set forfra (til øvelser, hvor armene føres ud til siden): venstre side spejles til højre
+  const flip = p => [150 - p[0], p[1]];
+  const mirror = pts => pts.map(flip);
+  const front = (y, headY, armL, legL) => ({
+    front: true, s: [62, y], hip: [88, y], head: [75, headY], neck: [75, y],
+    arms: [armL, mirror(armL)], legs: [legL, mirror(legL)]
+  });
+  const frontBench = (y, h) => `<path d="M75 ${y + h}V${GROUND}M62 ${GROUND}H88" class="xb-leg"/><rect x="58" y="${y}" width="34" height="${h}" rx="3" class="xb-pad"/>`;
+  const frontLegs = y => [[69, y], [56, y + 11], [54, 98]];
+
   // muscle: [segment, fra, til] – den del af kroppen, der lyser op, når den arbejder
   const EX = {
     bench_press: {
@@ -82,6 +92,42 @@ const ExAnim = (() => {
         return { ...lying, arms: [[lying.s, e, polar(e, FA, mix(172, 266, t))]] };
       }
     },
+    chest_fly: {
+      label: "Bryst", up: "Saml over brystet", down: "Sænk ud til siden", lowerFirst: true, muscle: ["torso", 0, 1],
+      scene: frontBench(66, 6), db: "end", headBehind: true,
+      pose: t => front(59, 50, arm([62, 59], polar([62, 59], 27.6, mix(287, 187, t)), -1), frontLegs(64))
+    },
+    incline_fly: {
+      label: "Øvre bryst", up: "Saml over brystet", down: "Sænk ud til siden", lowerFirst: true, muscle: ["torso", 0, 1],
+      scene: frontBench(36, 42) + `<path d="M75 52V66" class="xf xf-body"/>`, db: "end", headBehind: true,
+      pose: t => front(49, 36, arm([62, 49], polar([62, 49], 27.6, mix(287, 187, t)), -1), frontLegs(70))
+    },
+    squeeze_press: {
+      label: "Indre bryst og triceps", up: "Pres sammen og op", down: "Sænk – hold presset", muscle: ["torso", 0, 1],
+      scene: frontBench(66, 6), db: "end", headBehind: true,
+      pose: t => front(59, 50, [[62, 59], mixP([51, 63], [59, 45.5], t), mixP([68.6, 51], [68.6, 33], t)], frontLegs(64))
+    },
+    bent_row: {
+      label: "Ryg og biceps", up: "Træk mod maven", down: "Sænk roligt", muscle: ["torso", 0.12, 0.62],
+      scene: "", db: "side",
+      pose: t => {
+        const hip = [58, 57.5], s = [85.5, 45.5];
+        return { s, hip, head: [97, 39.5], farLegs: [leg(hip, [72, 98], -1)], legs: [leg(hip, [68, 98], -1)], arms: [arm(s, mixP([86, 74], [69, 59], t), 1)] };
+      }
+    },
+    supported_row: {
+      label: "Øvre ryg og bagskulder", up: "Træk albuerne bagud", down: "Sænk roligt", muscle: ["torso", 0.06, 0.55],
+      scene: `<path d="M66 75L60 ${GROUND}M84 60L92 ${GROUND}" class="xb-leg"/>` + backrest("59 80", "88 56"), db: "side",
+      pose: t => {
+        const hip = [55, 70], s = [78, 50.7];
+        return { s, hip, head: [88, 42], legs: [leg(hip, [35, 98], -1)], arms: [arm(s, mixP([80, 79], [64, 62], t), 1)] };
+      }
+    },
+    reverse_fly: {
+      label: "Bagskulder og øvre ryg", up: "Løft ud til siden", down: "Sænk roligt", muscle: ["torso", 0, 1],
+      scene: "", db: "end",
+      pose: t => front(46, 47, arm([62, 46], polar([62, 46], 27.6, mix(84, 184, t)), 1), [[69, 54], [66, 76], [63, 98]])
+    },
     bulgarian_split: {
       label: "Forlår og baller", up: "Pres op", down: "Sænk hoften", lowerFirst: true, muscle: ["leg", 0.1, 0.9],
       scene: bench(12, 46, 72), db: "side",
@@ -92,7 +138,7 @@ const ExAnim = (() => {
       }
     },
     rdl: {
-      label: "Baglår og baller", up: "Skub hoften frem", down: "Hoften bagud", lowerFirst: true, muscle: ["leg", 0, 0.9],
+      label: "Baglår, baller og lænd", up: "Skub hoften frem", down: "Hoften bagud", lowerFirst: true, muscle: ["leg", 0, 0.9],
       scene: "", db: "side",
       pose: t => {
         const hip = [mix(72, 58, t), mix(54.8, 58.5, t)], s = polar(hip, TORSO, mix(-88, -14, t));
@@ -127,10 +173,15 @@ const ExAnim = (() => {
   // Alle bevægelige dele som { navn: sti }
   function parts(ex, t) {
     const p = ex.pose(t), a = p.arms[0], out = {
-      torso: line([p.s, p.hip]), neck: line([p.s, mixP(p.s, p.head, 0.6)]),
-      legU: line(p.legs[0].slice(0, 2)), legL: line(p.legs[0].slice(1)), shoe: line([p.legs[0][2], [p.legs[0][2][0] + 6, p.legs[0][2][1]]]),
+      torso: line([p.s, p.hip]), neck: line([p.neck || p.s, mixP(p.neck || p.s, p.head, 0.6)]),
+      legU: line(p.legs[0].slice(0, 2)), legL: line(p.legs[0].slice(1)), shoe: line([p.legs[0][2], [p.legs[0][2][0] + (p.front ? -2 : 6), p.legs[0][2][1]]]),
       armU: line(a.slice(0, 2)), armL: line(a.slice(1))
     };
+    if (p.front) {
+      const a2 = p.arms[1], l2 = p.legs[1];
+      Object.assign(out, { armU2: line(a2.slice(0, 2)), armL2: line(a2.slice(1)), legU2: line(l2.slice(0, 2)), legL2: line(l2.slice(1)),
+        shoe2: line([l2[2], [l2[2][0] + 2, l2[2][1]]]) });
+    }
     const fl = p.farLegs?.[0], fa = p.farArms?.[0];
     if (fl) out.farLeg = line(fl);
     if (fa) out.farArm = line(fa);
@@ -140,25 +191,30 @@ const ExAnim = (() => {
     const h = a[2];
     const rot = ex.db === "along" ? Math.atan2(h[1] - a[0][1], h[0] - a[0][0]) * 180 / Math.PI
       : ex === EX.bicep_curls ? mix(0, -28, t) : 0;
-    return { paths: out, head: p.head, hand: h, rot };
+    return { paths: out, head: p.head, hand: h, hand2: p.arms[1]?.[2], rot };
   }
 
-  const ORDER = ["farArm", "farLeg", "neck", "torso", "legU", "legL", "shoe"];
+  const place = (p, rot) => `translate(${n(p[0])} ${n(p[1])}) rotate(${n(rot)})`;
+  const ORDER = ["torso", "legU", "legL", "shoe", "legU2", "legL2", "shoe2"];
   function svg(id) {
     const ex = EX[id];
     if (!ex) return "";
     const s = parts(ex, 0);
-    const path = k => s.paths[k] ? `<path data-p="${k}" class="xf xf-${k}" d="${s.paths[k]}"/>` : "";
-    const trail = line(Array.from({ length: 13 }, (_, i) => parts(ex, i / 12).hand));
+    const path = k => s.paths[k] ? `<path data-p="${k}" class="xf xf-${k.replace("2", "")}" d="${s.paths[k]}"/>` : "";
+    const steps = Array.from({ length: 13 }, (_, i) => parts(ex, i / 12));
+    const trail = line(steps.map(x => x.hand)) + (s.hand2 ? line(steps.map(x => x.hand2)) : "");
+    const head = `<circle data-p="head" r="6.6" cx="${n(s.head[0])}" cy="${n(s.head[1])}" class="xf-head"/>`;
     const muscle = path("muscleGlow") + path("muscle");
     const onArm = ex.muscle[0] === "arm";
     return `<svg viewBox="0 0 150 106" data-ex="${id}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <path d="M8 ${GROUND + 1}H142" class="xb-floor"/>${ex.scene}
       <path d="${trail}" class="xf-trail"/>
+      ${path("farArm")}${path("farLeg")}${path("neck")}${ex.headBehind ? head : ""}
       ${ORDER.map(path).join("")}
-      <circle data-p="head" r="6.6" cx="${n(s.head[0])}" cy="${n(s.head[1])}" class="xf-head"/>
-      ${onArm ? "" : muscle}${path("armU")}${path("armL")}${onArm ? muscle : ""}
-      <g data-p="db" transform="translate(${n(s.hand[0])} ${n(s.hand[1])}) rotate(${n(s.rot)})">${DB[ex.db]}</g>
+      ${onArm ? "" : muscle}${ex.headBehind ? "" : head}
+      ${["armU", "armL", "armU2", "armL2"].map(path).join("")}${onArm ? muscle : ""}
+      <g data-p="db" transform="${place(s.hand, s.rot)}">${DB[ex.db]}</g>
+      ${s.hand2 ? `<g data-p="db2" transform="${place(s.hand2, 0)}">${DB[ex.db]}</g>` : ""}
     </svg>`;
   }
 
@@ -180,7 +236,8 @@ const ExAnim = (() => {
     for (const k in s.paths) refs[k].setAttribute("d", s.paths[k]);
     refs.head.setAttribute("cx", n(s.head[0]));
     refs.head.setAttribute("cy", n(s.head[1]));
-    refs.db.setAttribute("transform", `translate(${n(s.hand[0])} ${n(s.hand[1])}) rotate(${n(s.rot)})`);
+    refs.db.setAttribute("transform", place(s.hand, s.rot));
+    if (refs.db2) refs.db2.setAttribute("transform", place(s.hand2, 0));
     refs.muscleGlow.style.opacity = refs.muscle.style.opacity = lift ? 1 : 0.55;
     const label = el.closest(".guide-box")?.querySelector(".ex-phase"), text = lift ? ex.up : ex.down;
     if (label && label.textContent !== text) { label.textContent = text; label.classList.toggle("lift", lift); }
